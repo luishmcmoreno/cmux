@@ -51,5 +51,6 @@ extension DevSwitches {
         .workspacesLiveCull,
         .workspacesRowDisk,
         .workspacesRowWindow,
+        .chatTelegram,
     ]
 }
