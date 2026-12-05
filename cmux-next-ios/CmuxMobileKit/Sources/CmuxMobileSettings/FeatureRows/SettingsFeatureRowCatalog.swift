@@ -10,6 +10,7 @@ extension SettingsFeatureRows {
         .horizontalTabs,
         .devSwitches,
         .permissionsOnboarding,
+        .performance,
     ]
 }
 #endif
