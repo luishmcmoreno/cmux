@@ -374,6 +374,7 @@ mode="${1:-build}"
 sim_device=""
 reduce_motion=0
 family_settings=()
+evidence_bundle=""
 if [[ $# -gt 1 ]]; then
   sim_rest=()
   for arg in "${@:2}"; do
@@ -384,6 +385,7 @@ if [[ $# -gt 1 ]]; then
         device_pattern='^[A-Za-z0-9][A-Za-z0-9 ,._()-]*$'
         [[ "$sim_device" =~ $device_pattern ]] ||
           { echo "cmux-next-ios-sim.sh: device= wants an iPhone device type name, e.g. device=iPhone,16e (or device=ipad-13), got '$sim_device'" >&2; exit 2; } ;;
+      bundleid=*) evidence_bundle="${arg#bundleid=}" ;;
       reducemotion=1) reduce_motion=1 ;;
       reducemotion=*) echo "cmux-next-ios-sim.sh: reducemotion takes only reducemotion=1, got '$arg'" >&2; exit 2 ;;
       *) sim_rest+=("$arg") ;;
@@ -1394,6 +1396,8 @@ if [[ "$mode" == release-build ]]; then
   build_settings=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 fi
 build_settings+=(${family_settings[@]+"${family_settings[@]}"})
+# EVIDENCE-ONLY (throwaway branch, never merged): bundleid=ID builds the Demo app under another bundle id.
+[[ -z "$evidence_bundle" ]] || build_settings+=("CMUX_MOBILE_APP_BUNDLE_ID=$evidence_bundle")
 if [[ "$mode" == handoff && -n "$handoff_nightly" ]]; then
   # The NIGHTLY attach: the cmux Dev app (try mode's settings), no dev tag, so no build space.
   build_settings+=("CMUX_MOBILE_TAG=.dev" "CMUX_MOBILE_DISPLAY_NAME=cmux Dev" "CMUX_MOBILE_SOURCE_COMMIT=$(git rev-parse HEAD)")
