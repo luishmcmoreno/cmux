@@ -2680,6 +2680,9 @@ if [[ "$mode" == shots ]]; then
       if [[ ${#args[@]} -eq 0 && "$w" =~ ^SHOT_WAIT=([1-9]|[1-5][0-9]|60)$ ]]; then wait_s="${w#SHOT_WAIT=}"
       elif [[ ${#args[@]} -eq 0 && "$w" =~ ^[A-Z_][A-Z0-9_]*= ]]; then envs+=("SIMCTL_CHILD_$w"); else args+=("$w"); fi
     done
+    # EVIDENCE-ONLY: a scene named *-on has the Share diagnostics choice stored as on, any other has none stored.
+    if [[ "$name" == *-on ]]; then simctl spawn "$udid" defaults write "$bundle_id" diagnostics.share -bool YES
+    else simctl spawn "$udid" defaults delete "$bundle_id" diagnostics.share >/dev/null 2>&1 || true; fi
     for look in dark light; do
       simctl ui "$udid" appearance "$look" >/dev/null 2>&1 || true
       env "${envs[@]}" xcrun simctl --set "$sims" launch "$udid" "$bundle_id" ${args[@]+"${args[@]}"} >/dev/null
