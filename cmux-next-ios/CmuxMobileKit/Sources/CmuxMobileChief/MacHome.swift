@@ -487,8 +487,8 @@ public final class MacHomeFeed {
 
     #if DEBUG
     /// The list scroll rig (verify/listperf/): `count` rows shaped like a busy Mac's Home
-    /// (four pinned, some Chiefs working, long Markdown previews), with no link.
-    public func seedStressRows(count: Int, macID: String) {
+    /// (the first `pinned` pinned, some Chiefs working, long Markdown previews), with no link.
+    public func seedStressRows(count: Int, macID: String, pinned: Int = 4) {
         let stamp = ISO8601DateFormatter()
         let kinds = ["chief", "direct", "channel", "group"]
         setRows((0..<count).compactMap { (index: Int) -> MacHomeRow? in
@@ -504,7 +504,7 @@ public final class MacHomeFeed {
                 wire["chief"] = "chief-\(index)"
                 wire["chief_state"] = index % 12 == 0 ? "working" : "idle"
             }
-            wire["pinned"] = index < 4
+            wire["pinned"] = index < pinned
             wire["pin_position"] = index
             return MacHomeRow.pooled(wire: wire)
         }, complete: true)
@@ -516,15 +516,10 @@ public final class MacHomeFeed {
 
     /// New Message's demo (verify/new-message): a Mac's Home with its Chief, two more Chiefs and
     /// a few other conversations, with no link.
-    /// `moreChiefs` adds that many Chiefs after them, for a list that scrolls under New Message's bars.
-    public func seedNewMessageRows(macID: String, macChief: String? = nil, moreChiefs: Int = 0) {
+    public func seedNewMessageRows(macID: String, macChief: String? = nil) {
         let chiefRow = macChief ?? "conv-mac-chief"
         let stamp = ISO8601DateFormatter()
-        let more = (0..<moreChiefs).map { index in
-            (id: "conv-chief-\(index + 1)", kind: "chief", name: "Chief \(index + 1)", chief: Optional("agent_chief_\(index + 1)"),
-             minutes: Double(120 + index * 37), preview: "Standing by.")
-        }
-        let rows: [(id: String, kind: String, name: String, chief: String?, minutes: Double, preview: String)] = more + [
+        let rows: [(id: String, kind: String, name: String, chief: String?, minutes: Double, preview: String)] = [
             (chiefRow, "chief", "Chief", "agent_mux", 4, "The nightly is green. Two flaky tests were retried."),
             ("conv-builder", "chief", "Builder", "agent_builder", 52, "I opened the release branch and bumped the version."),
             ("conv-reviewer", "chief", "Reviewer", "agent_reviewer", 60 * 26, "Three PRs are waiting for your review."),

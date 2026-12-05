@@ -27,7 +27,7 @@ struct DemoDriver {
     let shell: ShellModel
 
     /// The demos `run(_:)` knows.
-    nonisolated static let names: Set<String> = Set(["tailscale-fallback", "tailscale-tour", "ws-agent-idle", "ws-browser-idle", "drawer", "settings", "settings-bottom", "settings-middle", "states", "retry-workspaces", "retry-first-launch", "retry-first-launch-offline", "retry-first-launch-failed", "retry-refresh-failed", "retry-feed", "retry-terminal", "retry-home-offline", "retry-home-failed", "retry-home-unreachable-empty", "retry-home-asleep-empty", "home-pull-refresh", "editor", "rubber", "workspaces", "workspaces-reopen", "workspaces-empty-groups", "new-message-many", "chief", "chief-parity", "chief-open", "chief-settings", "live", "workspace-new", "connect-mac", "connect-mac-no-account", "connect-mac-elsewhere", "relay-only", "approve", "disclosure-chat", "kbd-chat", "offline-send", "kbd-tab", "kbd-new", "kbd-feed", "kbd-empty", "kbd-chat-empty", "ws-terminal-idle", "ws-terminal-reattach", "ws-terminal-composer", "ws-terminal-kbd-toggles", "ws-terminal-armed", "large-preview", "large-preview-low-space", "voice-chat", "voice-terminal", "workspace-open-top-left", "new-message", "new-message-mac-only", "new-message-forward", "live-terminal", "chief-list", "chief-list-placed", "chief-list-cloud-only", "retry-feed-empty", "retry-feed-filtered-empty", "retry-feed-connecting", "retry-feed-offline", "retry-first-launch-handoff", "tab-chip-menu", "terminal-bench"]).union(feedClosedTabsNames).union(edgeSwipeNames).union(offlineReasonNames).union(pageNoticeNames)
+    nonisolated static let names: Set<String> = Set(["tailscale-fallback", "tailscale-tour", "ws-agent-idle", "ws-browser-idle", "drawer", "settings", "settings-bottom", "settings-middle", "states", "retry-workspaces", "retry-first-launch", "retry-first-launch-offline", "retry-first-launch-failed", "retry-refresh-failed", "retry-feed", "retry-terminal", "retry-home-offline", "retry-home-failed", "retry-home-unreachable-empty", "retry-home-asleep-empty", "home-pull-refresh", "editor", "rubber", "workspaces", "workspaces-reopen", "workspaces-empty-groups", "chief", "chief-parity", "chief-open", "chief-settings", "live", "workspace-new", "connect-mac", "connect-mac-no-account", "connect-mac-elsewhere", "relay-only", "approve", "disclosure-chat", "kbd-chat", "offline-send", "kbd-tab", "kbd-new", "kbd-feed", "kbd-empty", "kbd-chat-empty", "ws-terminal-idle", "ws-terminal-reattach", "ws-terminal-composer", "ws-terminal-kbd-toggles", "ws-terminal-armed", "large-preview", "large-preview-low-space", "voice-chat", "voice-terminal", "workspace-open-top-left", "new-message", "new-message-mac-only", "new-message-forward", "live-terminal", "chief-list", "chief-list-placed", "chief-list-cloud-only", "retry-feed-empty", "retry-feed-filtered-empty", "retry-feed-connecting", "retry-feed-offline", "retry-first-launch-handoff", "tab-chip-menu", "terminal-bench"]).union(feedClosedTabsNames).union(edgeSwipeNames).union(offlineReasonNames).union(pageNoticeNames)
 
     func run(_ name: String) async {
         try? await Task.sleep(for: .seconds(1.2))
@@ -168,8 +168,10 @@ struct DemoDriver {
             shell.settings.tailscaleFallback = true
             await pause(2)
         case "home-pull-refresh":
-            // Home's pull to refresh (the user, 2026-11-23): a live list of eight Chiefs.
-            MacHomeFeed.shared.seedStressRows(count: 8, macID: "mac-studio")
+            // Home's pull to refresh (the user, 2026-11-23): a live list of eight Chiefs, four pinned.
+            // `CMUX_MOBILE_HOME_PULL_ROWS=N`: N rows, none pinned (Aziz's Home of one Chief row).
+            let rows = ProcessInfo.processInfo.environment["CMUX_MOBILE_HOME_PULL_ROWS"].flatMap { Int($0) }
+            MacHomeFeed.shared.seedStressRows(count: rows ?? 8, macID: "mac-studio", pinned: rows == nil ? 4 : 0)
             shell.store.tracksMacData = true
             shell.store.macConnection["mac-studio"] = .connected
             shell.tab = .home
@@ -203,15 +205,13 @@ struct DemoDriver {
             _ = ChiefDemoHook.shared.lab("select theirs")
             await pause(0.8)
             _ = ChiefDemoHook.shared.lab("forward")
-        case "new-message", "new-message-mac-only", "new-message-many":
+        case "new-message", "new-message-mac-only":
             // Home's New Message (verify/new-message): a Cloud Chief (unless Mac-only), the Mac's Chiefs and
             // conversations, and the demo team; real touches open the sheet from the compose button.
-            // -many: 26 more Mac Chiefs, so the list scrolls under To: and the message bar.
             if name == "new-message" { ChiefSources.shared.showDemoCloudChief(named: "Atlas", brains: true) }
             ChiefSources.shared.mac.macName = "Mac Studio"
             // The Mac Chief's row is its session's conversation, as on a real Mac's list.
-            MacHomeFeed.shared.seedNewMessageRows(macID: "mac-studio", macChief: ChiefSources.shared.mac.conversationID,
-                                                  moreChiefs: name == "new-message-many" ? 26 : 0)
+            MacHomeFeed.shared.seedNewMessageRows(macID: "mac-studio", macChief: ChiefSources.shared.mac.conversationID)
             shell.tab = .home
         case "chief-list", "chief-list-placed", "chief-list-cloud-only":
             // One Chief list (CmuxChiefList): the Mac's Chiefs and every Cloud Chief, tagged and with Main as the

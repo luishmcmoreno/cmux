@@ -157,6 +157,10 @@ public final class ListPullToRefresh {
         armHaptic = nil
         indicator.startSpinning()
         layout(scrollView, distance: distance(scrollView))
+        #if DEBUG
+        turnStarted = CACurrentMediaTime()
+        startWatching()
+        #endif
         let pacer = pacer
         Task { @MainActor [weak self] in
             // At least `RefreshPacer.minimumVisible` from here, however soon the reload answers.
@@ -168,12 +172,46 @@ public final class ListPullToRefresh {
     private func end() {
         guard isRefreshing else { return }
         isRefreshing = false
+        #if DEBUG
+        RefreshLedger.turned(seconds: CACurrentMediaTime() - turnStarted)
+        #endif
         // It shrinks away where it is, over the rows: nothing under it moves.
         indicator.stopSpinning { [weak self] in
             guard let self, let scrollView = self.scrollView else { return }
             self.layout(scrollView, distance: self.distance(scrollView))
         }
     }
+
+    #if DEBUG
+    // Red probe only: the fix's frame watch (the same readout), on the base's control.
+    private var watch: CADisplayLink?
+    private var turnStarted: CFTimeInterval = 0
+
+    private func startWatching() {
+        guard RefreshLedger.isWatching, watch == nil else { return }
+        let link = CADisplayLink(target: WatchTarget(self), selector: #selector(WatchTarget.tick(_:)))
+        link.add(to: .main, forMode: .common)
+        watch = link
+    }
+
+    fileprivate func watchFrame() {
+        guard let scrollView, isRefreshing || indicator.isCollapsing else {
+            watch?.invalidate()
+            watch = nil
+            return
+        }
+        guard !indicator.isHidden else { return }
+        let wheel = indicator.layer.presentation() ?? indicator.layer
+        guard wheel.opacity > 0.05 else { return }
+        var top = CGFloat.greatestFiniteMagnitude
+        for view in scrollView.subviews where view is UICollectionReusableView && !view.isHidden && view.alpha > 0.01 {
+            let frame = (view.layer.presentation() ?? view.layer).frame
+            guard frame.height > 1, frame.maxY > wheel.frame.minY else { continue }
+            top = min(top, frame.minY)
+        }
+        RefreshLedger.wheelFrame(clearance: top == .greatestFiniteMagnitude ? top : top - wheel.frame.maxY)
+    }
+    #endif
 
     /// Pulling, the wheel sits in the gap above the rows: centred in it while the
     /// gap is smaller than `pullRoom`, then right under the search field. Turning
@@ -193,6 +231,18 @@ public final class ListPullToRefresh {
         indicator.center = CGPoint(x: scrollView.bounds.midX, y: centerY)
     }
 }
+
+#if DEBUG
+@MainActor
+private final class WatchTarget: NSObject {
+    weak var owner: ListPullToRefresh?
+    init(_ owner: ListPullToRefresh) { self.owner = owner }
+    @objc func tick(_ link: CADisplayLink) {
+        guard let owner else { return link.invalidate() }
+        owner.watchFrame()
+    }
+}
+#endif
 
 /// The refresh wheel: 8 rounded ticks around a centre, as `UIRefreshControl`
 /// draws them (30 pt across, measured on the iOS 27 simulator), and nothing else:
