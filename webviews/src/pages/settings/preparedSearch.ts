@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { searchTextPreparation } from "./search";
 import { rowsByKey } from "./schema";
 import type { SettingsState } from "./store";
@@ -11,18 +11,22 @@ const IDLE_RESERVE_MS = 2;
 /** An idle callback runs by this time (ms) even on a page that is never idle, one slice at a time. */
 const IDLE_TIMEOUT_MS = 2000;
 /** Without idle callbacks (WebKit has none by default), the work starts once the state has rested
- * this long (ms): not in the startup burst, not between the writes of a burst. */
-const REST_MS = 200;
+ * `restMs`: not in the startup burst, not between the writes of a burst. Tests set it to 0, so they
+ * wait for the work itself, not for the wall clock. */
+export const preparedSearchTiming = { restMs: 200 };
 
 /**
  * Prepares the search text for the page's rows in idle moments, after the page loads and after each
  * change, so the search keys only score it (searchPrepared.test). Before, the session's first search
  * built every row's text on its first letter, and the first key after a change formatted every
- * value again. The work restarts only when what the text reads changes: the rows and their revision,
+ * value again. `onPrepared` runs after each pass that ends. The work restarts only when what the text reads changes: the rows and their revision,
  * the DEV build flag and the page's language, not the host lists or the model retries.
  */
-export function usePreparedSearch(state: SettingsState): void {
+export function usePreparedSearch(state: SettingsState, onPrepared?: () => void): void {
   const { loaded, rows, revision } = state;
+  // Read when a pass ends, so a new callback each render restarts nothing.
+  const prepared = useRef(onPrepared);
+  prepared.current = onPrepared;
   const devBuild = state.host?.dev_build === true;
   const activeLocale = locale();
   useEffect(() => {
@@ -50,6 +54,7 @@ export function usePreparedSearch(state: SettingsState): void {
             while (more && !deadline.didTimeout && deadline.timeRemaining() > IDLE_RESERVE_MS)
               more = step(ROWS_PER_SLICE);
             if (more) schedule(0);
+            else prepared.current?.();
           },
           { timeout: IDLE_TIMEOUT_MS },
         );
@@ -57,11 +62,12 @@ export function usePreparedSearch(state: SettingsState): void {
       } else {
         const id = view.setTimeout(() => {
           if (step(ROWS_PER_SLICE)) schedule(0);
+          else prepared.current?.();
         }, delay);
         cancel = () => view.clearTimeout(id);
       }
     };
-    schedule(REST_MS);
+    schedule(preparedSearchTiming.restMs);
     return () => cancel();
   }, [loaded, rows, revision, devBuild, activeLocale]);
 }
