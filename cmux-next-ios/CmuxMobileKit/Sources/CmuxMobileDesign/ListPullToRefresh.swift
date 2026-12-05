@@ -209,7 +209,7 @@ public final class ListPullToRefresh {
             guard frame.height > 1, frame.maxY > wheel.frame.minY else { continue }
             top = min(top, frame.minY)
         }
-        RefreshLedger.wheelFrame(clearance: top == .greatestFiniteMagnitude ? top : top - wheel.frame.maxY)
+        RefreshLedger.wheelFrame(clearance: Double(top == .greatestFiniteMagnitude ? top : top - wheel.frame.maxY))
     }
     #endif
 
