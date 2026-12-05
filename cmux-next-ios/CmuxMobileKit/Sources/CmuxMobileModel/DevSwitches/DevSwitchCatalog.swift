@@ -41,5 +41,7 @@ extension DevSwitches {
         .browserKeybar,
         .onboardingPermissions,
         .perfDashboard,
+        .chatList,
+        .chatPace,
     ]
 }
